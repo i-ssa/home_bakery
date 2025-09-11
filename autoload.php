@@ -27,4 +27,3 @@ $composerAutoloader = __DIR__ . '/plugins/PHPMailer/vendor/autoload.php';
 if (file_exists($composerAutoloader)) {
     require_once $composerAutoloader;
 }
-?>
