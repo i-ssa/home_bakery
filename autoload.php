@@ -1,4 +1,7 @@
 <?php
+// Load configuration first - so it's available everywhere
+require_once __DIR__ . '/conf.php';
+
 // Your custom autoloader for project classes
 spl_autoload_register(function ($className) {
     $className = strtolower($className);
