@@ -24,12 +24,13 @@ if($_SERVER["REQUEST_METHOD"] == "POST"){
         $signUpResult = $signUpController->signUpUser();
         
         if ($signUpResult === true) {
-            // Send welcome email
+            // Send welcome email with verification code
             $emailService = new EmailService($conf);
             $emailSent = $emailService->sendWelcomeEmail(
                 $signUpController->getEmail(), 
                 $signUpController->getFullname(), 
-                $signUpController->getUsername()
+                $signUpController->getUsername(),
+                $signUpController->getVerificationCode() // Add verification code parameter
             );
             
             if($emailSent) {

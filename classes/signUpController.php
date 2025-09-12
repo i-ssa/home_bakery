@@ -1,5 +1,6 @@
 <?php
 require_once 'database.php'; // Include the Database class
+require_once 'VerificationService.php'; // Include the VerificationService class
 
 class SignUpController {
     private $fullname;
@@ -8,6 +9,8 @@ class SignUpController {
     private $password;
     private $cpassword;
     private $db;
+    private $config;
+    private $verification_code;
     
     public function __construct($fullname, $username, $email, $password, $cpassword, $config) {
         $this->fullname = $fullname;
@@ -15,6 +18,7 @@ class SignUpController {
         $this->email = $email;
         $this->password = $password;
         $this->cpassword = $cpassword;
+        $this->config = $config;
         
         // Initialize database connection
         $database = new Database($config);
@@ -47,31 +51,47 @@ class SignUpController {
     }
     
     private function createUser() {
-        $query = "INSERT INTO users (fullname, username, email, password_hash) 
-                  VALUES (:fullname, :username, :email, :password_hash)";
-        
-        $stmt = $this->db->prepare($query);
-        
-        // Hash the password
-        $hashedPwd = password_hash($this->password, PASSWORD_DEFAULT);
-        
-        // Bind parameters
-        $stmt->bindParam(':fullname', $this->fullname);
-        $stmt->bindParam(':username', $this->username);
-        $stmt->bindParam(':email', $this->email);
-        $stmt->bindParam(':password_hash', $hashedPwd);
-        
-        // Execute the query
-        if ($stmt->execute()) {
-            return true;
+        try {
+            // Generate verification code
+            $verificationService = new VerificationService($this->db);
+            $verification_code = $verificationService->generateVerificationCode();
+            
+            $query = "INSERT INTO users (fullname, username, email, password_hash, verification_code, verification_code_expires) 
+                      VALUES (:fullname, :username, :email, :password_hash, :verification_code, :expires_at)";
+            
+            $stmt = $this->db->prepare($query);
+            
+            // Hash the password
+            $hashedPwd = password_hash($this->password, PASSWORD_DEFAULT);
+            
+            // Set expiration (1 hour from now)
+            $expires_at = date('Y-m-d H:i:s', strtotime('+1 hour'));
+            
+            // Bind parameters
+            $stmt->bindParam(':fullname', $this->fullname);
+            $stmt->bindParam(':username', $this->username);
+            $stmt->bindParam(':email', $this->email);
+            $stmt->bindParam(':password_hash', $hashedPwd);
+            $stmt->bindParam(':verification_code', $verification_code);
+            $stmt->bindParam(':expires_at', $expires_at);
+            
+            // Execute the query
+            if ($stmt->execute()) {
+                // Store verification code for email
+                $this->verification_code = $verification_code;
+                return true;
+            }
+            
+            return "Error creating user: " . $stmt->errorInfo()[2];
+        } catch (PDOException $e) {
+            return "Database error: " . $e->getMessage();
         }
-        
-        return "Error creating user: " . $stmt->errorInfo()[2];
     }
     
     // Getters
     public function getFullname() { return $this->fullname; }
     public function getUsername() { return $this->username; }
     public function getEmail() { return $this->email; }
+    public function getVerificationCode() { return $this->verification_code ?? null; }
 }
 ?>
